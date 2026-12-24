@@ -1,0 +1,241 @@
+import { useState, useMemo } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check } from 'lucide-react'
+
+const MENU = [
+  { id:1, name:'Truffle Burger', cat:'Burgers', price:12.99, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
+  { id:2, name:'Margherita Pizza', cat:'Pizza', price:10.5, rating:4.7, img:'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400', tag:'Veg', kcal:720 },
+  { id:3, name:'Salmon Poke Bowl', cat:'Healthy', price:13.25, rating:4.9, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400', tag:'Healthy', kcal:420 },
+  { id:4, name:'Spicy Ramen', cat:'Noodles', price:11.0, rating:4.6, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400', tag:'Spicy', kcal:560 },
+  { id:5, name:'Chicken Tacos', cat:'Mexican', price:9.75, rating:4.7, img:'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400', tag:'Popular', kcal:490 },
+  { id:6, name:'Berry Smoothie', cat:'Drinks', price:5.5, rating:4.8, img:'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400', tag:'Fresh', kcal:210 },
+  { id:7, name:'Chocolate Lava', cat:'Dessert', price:6.99, rating:4.9, img:'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400', tag:'Sweet', kcal:380 },
+  { id:8, name:'Caesar Salad', cat:'Healthy', price:8.25, rating:4.5, img:'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400', tag:'Light', kcal:310 },
+]
+
+const CATS = ['All','Burgers','Pizza','Healthy','Noodles','Mexican','Drinks','Dessert']
+
+export default function App() {
+  const [cat, setCat] = useState('All')
+  const [q, setQ] = useState('')
+  const [cart, setCart] = useState([])
+  const [open, setOpen] = useState(false)
+  const [liked, setLiked] = useState({})
+  const [ordered, setOrdered] = useState(false)
+
+  const items = useMemo(()=> MENU.filter(m=>
+    (cat==='All'||m.cat===cat) && m.name.toLowerCase().includes(q.toLowerCase())
+  ),[cat,q])
+
+  const add = (m) => setCart(c=>{
+    const i=c.find(x=>x.id===m.id)
+    return i? c.map(x=>x.id===m.id?{...x,qty:x.qty+1}:x):[...c,{...m,qty:1}]
+  })
+  const dec = (id) => setCart(c=>c.map(x=>x.id===id?{...x,qty:x.qty-1}:x).filter(x=>x.qty>0))
+  const total = cart.reduce((s,x)=>s+x.price*x.qty,0)
+  const count = cart.reduce((s,x)=>s+x.qty,0)
+
+  const checkout = () => { setOrdered(true); setTimeout(()=>{setOrdered(false);setCart([]);setOpen(false)},2600) }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50 text-gray-800">
+      {/* Nav */}
+      <motion.nav initial={{y:-60,opacity:0}} animate={{y:0,opacity:1}} transition={{duration:.6}}
+        className="sticky top-0 z-40 backdrop-blur-xl bg-white/70 border-b border-orange-100">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+          <motion.div whileHover={{scale:1.05}} className="flex items-center gap-2 font-black text-2xl">
+            <span className="bg-gradient-to-r from-orange-500 to-rose-500 text-white rounded-2xl px-3 py-1 shadow-lg">F</span>
+            <span className="bg-gradient-to-r from-orange-500 to-rose-500 bg-clip-text text-transparent">Foodie</span>
+          </motion.div>
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-1 text-sm text-gray-500">
+              <MapPin size={14}/><span>123 Main St</span>
+            </div>
+            <motion.button whileTap={{scale:.9}} onClick={()=>setOpen(true)}
+              className="relative bg-gradient-to-r from-orange-500 to-rose-500 text-white px-4 py-2 rounded-full font-semibold shadow-lg flex items-center gap-2">
+              <ShoppingCart size={18}/><span className="hidden sm:inline">Cart</span>
+              {count>0 && <motion.span initial={{scale:0}} animate={{scale:1}}
+                className="absolute -top-2 -right-2 bg-amber-400 text-black text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow">{count}</motion.span>}
+            </motion.button>
+          </div>
+        </div>
+      </motion.nav>
+
+      {/* Hero */}
+      <section className="max-w-6xl mx-auto px-4 pt-8 pb-4 grid md:grid-cols-2 gap-6 items-center">
+        <motion.div initial={{x:-40,opacity:0}} animate={{x:0,opacity:1}} transition={{duration:.7}}>
+          <motion.span initial={{opacity:0}} animate={{opacity:1}} transition={{delay:.3}}
+            className="inline-flex items-center gap-1 bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm font-semibold">
+            <Flame size={14}/> Hot & Fresh daily
+          </motion.span>
+          <h1 className="text-4xl md:text-6xl font-black mt-3 leading-tight">
+            Craving something <span className="bg-gradient-to-r from-orange-500 to-rose-500 bg-clip-text text-transparent">delicious?</span>
+          </h1>
+          <p className="text-gray-600 mt-3 text-lg">Order from 500+ restaurants. Delivered in 30 mins or less.</p>
+          <div className="flex gap-3 mt-5">
+            <motion.button whileHover={{scale:1.05}} whileTap={{scale:.95}}
+              className="bg-gradient-to-r from-orange-500 to-rose-500 text-white px-6 py-3 rounded-full font-bold shadow-xl">
+              Order Now
+            </motion.button>
+            <motion.button whileHover={{scale:1.05}} whileTap={{scale:.95}}
+              className="border-2 border-orange-300 text-orange-600 px-6 py-3 rounded-full font-bold">
+              Explore Menu
+            </motion.button>
+          </div>
+          <div className="flex gap-6 mt-6 text-sm">
+            {[['30 min','Delivery'],['4.9★','Rating'],['500+','Restaurants']].map(([a,b])=>(
+              <div key={b}><div className="font-black text-xl text-orange-500">{a}</div><div className="text-gray-500">{b}</div></div>
+            ))}
+          </div>
+        </motion.div>
+        <motion.div initial={{scale:.8,opacity:0}} animate={{scale:1,opacity:1}} transition={{duration:.8,delay:.2}}
+          className="relative hidden md:block">
+          <motion.img
+            animate={{y:[0,-12,0]}} transition={{duration:4,repeat:Infinity,ease:'easeInOut'}}
+            src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=700" className="rounded-3xl shadow-2xl w-full h-80 object-cover"/>
+          <motion.div animate={{rotate:360}} transition={{duration:20,repeat:Infinity,ease:'linear'}}
+            className="absolute -bottom-4 -right-4 bg-white rounded-full p-3 shadow-xl">
+            <Flame className="text-orange-500" size={32}/>
+          </motion.div>
+        </motion.div>
+      </section>
+
+      {/* Features */}
+      <section className="max-w-6xl mx-auto px-4 py-6 grid grid-cols-3 gap-3">
+        {[
+          {icon:Truck,title:'Fast Delivery',desc:'30 min avg'},
+          {icon:Leaf,title:'Fresh Ingredients',desc:'Farm to table'},
+          {icon:Clock,title:'Live Tracking',desc:'Real-time updates'},
+        ].map((f,i)=>(
+          <motion.div key={f.title} initial={{y:20,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:.1*i}}
+            whileHover={{y:-4}} className="bg-white rounded-2xl p-4 shadow-md text-center">
+            <f.icon className="mx-auto text-orange-500" size={28}/>
+            <div className="font-bold mt-2 text-sm">{f.title}</div>
+            <div className="text-xs text-gray-500">{f.desc}</div>
+          </motion.div>
+        ))}
+      </section>
+
+      {/* Search + filters */}
+      <section className="max-w-6xl mx-auto px-4 py-4 sticky top-16 z-30 bg-gradient-to-br from-orange-50/80 via-rose-50/80 to-amber-50/80 backdrop-blur">
+        <div className="flex gap-3 items-center">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18}/>
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search dishes..."
+              className="w-full pl-10 pr-4 py-3 rounded-full bg-white shadow-md focus:outline-none focus:ring-2 focus:ring-orange-400"/>
+          </div>
+        </div>
+        <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
+          {CATS.map(c=>(
+            <motion.button key={c} whileTap={{scale:.9}} onClick={()=>setCat(c)}
+              className={`px-4 py-2 rounded-full whitespace-nowrap font-semibold text-sm transition ${
+                cat===c?'bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow':'bg-white text-gray-600'}`}>
+              {c}
+            </motion.button>
+          ))}
+        </div>
+      </section>
+
+      {/* Menu grid */}
+      <section className="max-w-6xl mx-auto px-4 py-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <AnimatePresence>
+          {items.map((m,i)=>(
+            <motion.div key={m.id} layout initial={{opacity:0,scale:.9}} animate={{opacity:1,scale:1}}
+              exit={{opacity:0,scale:.9}} transition={{duration:.3,delay:i*.05}}
+              whileHover={{y:-6}} className="bg-white rounded-3xl overflow-hidden shadow-lg group">
+              <div className="relative">
+                <img src={m.img} alt={m.name} className="w-full h-44 object-cover group-hover:scale-110 transition duration-500"/>
+                <motion.button whileTap={{scale:.8}} onClick={()=>setLiked(l=>({...l,[m.id]:!l[m.id]}))}
+                  className="absolute top-3 right-3 bg-white/90 rounded-full p-2 shadow">
+                  <Heart size={16} className={liked[m.id]?'fill-rose-500 text-rose-500':'text-gray-400'}/>
+                </motion.button>
+                <span className="absolute top-3 left-3 bg-amber-400 text-black text-xs font-bold px-2 py-1 rounded-full">{m.tag}</span>
+              </div>
+              <div className="p-4">
+                <div className="flex justify-between items-start">
+                  <h3 className="font-bold text-lg leading-tight">{m.name}</h3>
+                  <div className="flex items-center gap-1 text-amber-500 text-sm font-semibold"><Star size={14} fill="currentColor"/>{m.rating}</div>
+                </div>
+                <div className="text-xs text-gray-500 mt-1">{m.kcal} kcal · {m.cat}</div>
+                <div className="flex items-center justify-between mt-3">
+                  <span className="font-black text-xl text-orange-500">${m.price.toFixed(2)}</span>
+                  <motion.button whileTap={{scale:.85}} onClick={()=>add(m)}
+                    className="bg-gradient-to-r from-orange-500 to-rose-500 text-white rounded-full p-2 shadow-lg">
+                    <Plus size={18}/>
+                  </motion.button>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </section>
+
+      {/* Cart drawer */}
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+              onClick={()=>setOpen(false)} className="fixed inset-0 bg-black/40 z-40"/>
+            <motion.aside initial={{x:'100%'}} animate={{x:0}} exit={{x:'100%'}} transition={{type:'spring',damping:25}}
+              className="fixed right-0 top-0 h-full w-full sm:w-96 bg-white z-50 shadow-2xl flex flex-col">
+              <div className="p-5 border-b flex justify-between items-center">
+                <h2 className="font-black text-xl">Your Cart</h2>
+                <button onClick={()=>setOpen(false)}><X/></button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                {cart.length===0 && <div className="text-center text-gray-400 mt-20">Cart is empty 🛒</div>}
+                {cart.map(x=>(
+                  <motion.div key={x.id} layout className="flex gap-3 items-center bg-orange-50 rounded-2xl p-3">
+                    <img src={x.img} className="w-14 h-14 rounded-xl object-cover"/>
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">{x.name}</div>
+                      <div className="text-orange-500 font-bold text-sm">${(x.price*x.qty).toFixed(2)}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={()=>dec(x.id)} className="bg-white rounded-full p-1 shadow"><Minus size={14}/></button>
+                      <span className="font-bold">{x.qty}</span>
+                      <button onClick={()=>add(x)} className="bg-white rounded-full p-1 shadow"><Plus size={14}/></button>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+              {cart.length>0 && (
+                <div className="p-5 border-t">
+                  <div className="flex justify-between font-black text-lg mb-3">
+                    <span>Total</span><span className="text-orange-500">${total.toFixed(2)}</span>
+                  </div>
+                  <motion.button whileTap={{scale:.95}} onClick={checkout}
+                    className="w-full bg-gradient-to-r from-orange-500 to-rose-500 text-white py-3 rounded-full font-bold shadow-lg">
+                    Checkout
+                  </motion.button>
+                </div>
+              )}
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Success overlay */}
+      <AnimatePresence>
+        {ordered && (
+          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
+            <motion.div initial={{scale:.5}} animate={{scale:1}} exit={{scale:.5}}
+              className="bg-white rounded-3xl p-8 text-center shadow-2xl">
+              <motion.div initial={{scale:0}} animate={{scale:1}} transition={{delay:.2,type:'spring'}}
+                className="mx-auto w-20 h-20 rounded-full bg-green-100 flex items-center justify-center">
+                <Check className="text-green-500" size={40}/>
+              </motion.div>
+              <h3 className="font-black text-2xl mt-4">Order Placed!</h3>
+              <p className="text-gray-500 mt-1">Your food is on the way 🛵</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <footer className="text-center text-gray-400 text-sm py-8">
+        © 2026 Foodie · Made with ❤️
+      </footer>
+    </div>
+  )
+}
