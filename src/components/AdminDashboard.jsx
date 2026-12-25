@@ -26,7 +26,7 @@ export default function AdminDashboard({ onLogout }) {
         }
         if (!supabase) return [[], []]
         const [m, o] = await Promise.all([
-          supabase.from('menu').select('*').order('created_at', { ascending: false }),
+          supabase.from('menu_items').select('*').order('created_at', { ascending: false }),
           supabase.from('orders').select('*').order('created_at', { ascending: false }),
         ])
         return [m.data || [], o.data || []]

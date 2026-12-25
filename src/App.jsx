@@ -46,7 +46,7 @@ export default function App() {
       if (apiEnabled()) {
         try {
           const data = await api.getMenu()
-          setMenu(data || STATIC_MENU)
+          setMenu(data || [])
         } catch {
           setMenu(STATIC_MENU)
         } finally {
@@ -62,7 +62,7 @@ export default function App() {
       try {
         const data = apiEnabled()
           ? await api.getMenu()
-          : (await supabase.from('menu').select('*').order('name')).data
+          : (await           supabase.from('menu_items').select('*').order('name')).data
         setMenu(data || STATIC_MENU)
       } catch {
         setMenu(STATIC_MENU)
@@ -74,14 +74,28 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!session || !import.meta.env.VITE_SUPABASE_URL) { setHistory([]); return }
+    if (!session) { setHistory([]); return }
     const loadHistory = async () => {
       const data = apiEnabled()
         ? await api.getOrders(session.user.email)
         : (await supabase.from('orders').select('*').order('created_at', { ascending: false })).data
-      if (data) setHistory(data.filter(o => o.customer_email === session.user.email))
+      if (data) setHistory(data.filter(o => (o.customer_id === session.user.id) || (o.customer_email === session.user.email)))
     }
     loadHistory()
+  }, [session])
+
+  useEffect(() => {
+    if (!session || !supabase || apiEnabled()) return
+    const channel = supabase
+      .channel('orders-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `customer_id=eq.${session.user.id}` },
+        () => {
+          supabase.from('orders').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+            if (data) setHistory(data.filter(o => o.customer_id === session.user.id))
+          })
+        })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
   }, [session])
 
   const items = useMemo(()=> menu.filter(m=>
@@ -111,15 +125,30 @@ export default function App() {
             items_count: count,
             items: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price }))
           })
-        } else {
-          await supabase.from('orders').insert([{
+        } else if (supabase) {
+          const { data: order, error } = await supabase.from('orders').insert([{
+            customer_id: session.user.id,
             customer_name: session.user.user_metadata?.full_name || session.user.email,
             customer_email: session.user.email,
+            subtotal: total,
+            delivery_fee: 0,
+            tax: 0,
             total,
-            items_count: count,
-            status: 'preparing',
-            items: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price }))
-          }])
+            status: 'pending',
+            payment_method: 'cod'
+          }]).select().single()
+          if (error) throw error
+          if (order) {
+            await supabase.from('order_items').insert(
+              cart.map(x => ({
+                order_id: order.id,
+                menu_item_id: x.id,
+                name: x.name,
+                price: x.price,
+                qty: x.qty
+              }))
+            )
+          }
         }
       } catch {}
     setOrdered(true)

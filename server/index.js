@@ -26,7 +26,7 @@ const requireAdmin = (req, res, next) => {
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
 
 app.get('/api/menu', async (_req, res) => {
-  const { data, error } = await supabase.from('menu').select('*').order('name')
+  const { data, error } = await supabase.from('menu_items').select('*').order('name')
   if (error) return res.status(500).json({ error: error.message })
   res.json(data)
 })
@@ -36,7 +36,7 @@ app.post('/api/menu', requireAdmin, async (req, res) => {
   if (!name || !cat || price === undefined) {
     return res.status(400).json({ error: 'name, cat and price are required' })
   }
-  const { data, error } = await supabase.from('menu').insert([{
+  const { data, error } = await supabase.from('menu_items').insert([{
     name, cat, price: Number(price), img, tag, kcal: kcal ? Number(kcal) : null
   }]).select()
   if (error) return res.status(500).json({ error: error.message })
@@ -45,7 +45,7 @@ app.post('/api/menu', requireAdmin, async (req, res) => {
 
 app.put('/api/menu/:id', requireAdmin, async (req, res) => {
   const { name, cat, price, img, tag, kcal } = req.body
-  const { data, error } = await supabase.from('menu')
+  const { data, error } = await supabase.from('menu_items')
     .update({ name, cat, price: Number(price), img, tag, kcal: kcal ? Number(kcal) : null })
     .eq('id', req.params.id)
     .select()
@@ -54,7 +54,7 @@ app.put('/api/menu/:id', requireAdmin, async (req, res) => {
 })
 
 app.delete('/api/menu/:id', requireAdmin, async (req, res) => {
-  const { error } = await supabase.from('menu').delete().eq('id', req.params.id)
+  const { error } = await supabase.from('menu_items').delete().eq('id', req.params.id)
   if (error) return res.status(500).json({ error: error.message })
   res.json({ ok: true })
 })
