@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { ShieldAlert, LogOut, ArrowLeft, UserPlus } from 'lucide-react'
@@ -12,12 +12,70 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
 
   const isSignup = mode === 'signup'
 
+  const [lockedUntil, setLockedUntil] = useState(0)
+  const [now, setNow] = useState(Date.now())
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const recordAttempt = async (success) => {
+    try {
+      if (supabase) await supabase.from('login_attempts').insert([{ email, success }])
+    } catch {}
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (Date.now() < lockedUntil) return
+    const key = `attempts_${email}`
+    const raw = localStorage.getItem(key)
+    const attempts = raw ? JSON.parse(raw) : []
+    const recent = attempts.filter(t => Date.now() - t < 15 * 60 * 1000)
+    if (recent.length >= 5) {
+      const until = recent[0] + 15 * 60 * 1000
+      setLockedUntil(until)
+      setError('Too many failed attempts. Try again later.')
+      return
+    }
     setLoading(true)
     setError('')
     if (!supabase) { setError('Supabase not configured'); setLoading(false); return }
     try {
+      if (isSignup) {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: name } }
+        })
+        if (error) throw error
+        if (data.session) {
+          onLogin?.(); onSuccess?.()
+        } else {
+          setError('Account created. Please check your email to verify, then sign in.')
+          onModeChange?.('signin')
+        }
+      } else {
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password })
+        if (err) {
+          recent.push(Date.now())
+          localStorage.setItem(key, JSON.stringify(recent))
+          await recordAttempt(false)
+          throw err
+        }
+        localStorage.removeItem(key)
+        await recordAttempt(true)
+        onLogin?.(); onSuccess?.()
+      }
+    } catch (e) {
+      setError(e.message || 'Login failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const remaining = Math.max(0, Math.ceil((lockedUntil - now) / 1000))
       if (isSignup) {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -100,10 +158,10 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || remaining > 0}
             className="w-full bg-gradient-to-r from-orange-500 to-rose-500 text-white py-3 rounded-xl font-bold shadow-lg disabled:opacity-60 flex items-center justify-center gap-2"
           >
-            <LogOut size={18}/> {isSignup ? 'Sign Up' : 'Sign In'}
+            <LogOut size={18}/> {remaining > 0 ? `Locked (${remaining}s)` : (isSignup ? 'Sign Up' : 'Sign In')}
           </button>
         </form>
         <button

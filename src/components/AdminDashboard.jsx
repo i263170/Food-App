@@ -11,7 +11,25 @@ export default function AdminDashboard({ onLogout }) {
   const [item, setItem] = useState({ name: '', cat: '', price: '', img: '', tag: '', kcal: '' })
   const [editing, setEditing] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file || !supabase) return
+    setUploading(true)
+    try {
+      const ext = file.name.split('.').pop()
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const { error } = await supabase.storage.from('menu-images').upload(path, file)
+      if (error) throw error
+      const { data } = supabase.storage.from('menu-images').getPublicUrl(path)
+      setItem(i => ({ ...i, img: data.publicUrl }))
+    } catch (e) {
+      setError(e.message || 'Upload failed')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   useEffect(() => {
     load()
@@ -206,6 +224,12 @@ export default function AdminDashboard({ onLogout }) {
                 <div className="col-span-1 sm:col-span-2">
                   <label className="block text-sm font-semibold mb-1">Image URL</label>
                   <input value={item.img} onChange={e => setItem({ ...item, img: e.target.value })} className="w-full px-4 py-3 rounded-xl border focus:ring-2 focus:ring-orange-500 outline-none" placeholder="https://..." />
+                  <div className="mt-2">
+                    <label className="text-xs text-gray-500">Or upload image:</label>
+                    <input type="file" accept="image/*" onChange={handleImageUpload} disabled={uploading}
+                      className="block mt-1 text-sm text-gray-600 file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-orange-100 file:text-orange-700 file:font-semibold"/>
+                    {uploading && <span className="text-xs text-orange-600">Uploading...</span>}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-semibold mb-1">Tag</label>
