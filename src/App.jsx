@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check } from 'lucide-react'
+import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2 } from 'lucide-react'
+import { supabase } from './lib/supabase'
 
 const MENU = [
   { id:1, name:'Truffle Burger', cat:'Burgers', price:12.99, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
@@ -15,6 +16,17 @@ const MENU = [
 
 const CATS = ['All','Burgers','Pizza','Healthy','Noodles','Mexican','Drinks','Dessert']
 
+const STATIC_MENU = [
+  { id:1, name:'Truffle Burger', cat:'Burgers', price:12.99, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
+  { id:2, name:'Margherita Pizza', cat:'Pizza', price:10.5, rating:4.7, img:'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400', tag:'Veg', kcal:720 },
+  { id:3, name:'Salmon Poke Bowl', cat:'Healthy', price:13.25, rating:4.9, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400', tag:'Healthy', kcal:420 },
+  { id:4, name:'Spicy Ramen', cat:'Noodles', price:11.0, rating:4.6, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400', tag:'Spicy', kcal:560 },
+  { id:5, name:'Chicken Tacos', cat:'Mexican', price:9.75, rating:4.7, img:'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400', tag:'Popular', kcal:490 },
+  { id:6, name:'Berry Smoothie', cat:'Drinks', price:5.5, rating:4.8, img:'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400', tag:'Fresh', kcal:210 },
+  { id:7, name:'Chocolate Lava', cat:'Dessert', price:6.99, rating:4.9, img:'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400', tag:'Sweet', kcal:380 },
+  { id:8, name:'Caesar Salad', cat:'Healthy', price:8.25, rating:4.5, img:'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400', tag:'Light', kcal:310 },
+]
+
 export default function App() {
   const [cat, setCat] = useState('All')
   const [q, setQ] = useState('')
@@ -22,10 +34,32 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [liked, setLiked] = useState({})
   const [ordered, setOrdered] = useState(false)
+  const [menu, setMenu] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const items = useMemo(()=> MENU.filter(m=>
+  useEffect(() => {
+    const loadMenu = async () => {
+      if (!import.meta.env.VITE_SUPABASE_URL) {
+        setMenu(STATIC_MENU)
+        setLoading(false)
+        return
+      }
+      try {
+        const { data, error } = await supabase.from('menu').select('*').order('name')
+        if (error) throw error
+        setMenu(data || STATIC_MENU)
+      } catch {
+        setMenu(STATIC_MENU)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadMenu()
+  }, [])
+
+  const items = useMemo(()=> menu.filter(m=>
     (cat==='All'||m.cat===cat) && m.name.toLowerCase().includes(q.toLowerCase())
-  ),[cat,q])
+  ),[menu,cat,q])
 
   const add = (m) => setCart(c=>{
     const i=c.find(x=>x.id===m.id)
@@ -138,6 +172,14 @@ export default function App() {
 
       {/* Menu grid */}
       <section className="max-w-6xl mx-auto px-4 py-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {loading && (
+          <div className="col-span-full flex justify-center py-20">
+            <Loader2 className="w-10 h-10 text-orange-500 animate-spin"/>
+          </div>
+        )}
+        {!loading && items.length===0 && (
+          <div className="col-span-full text-center py-20 text-gray-500">No dishes found</div>
+        )}
         <AnimatePresence>
           {items.map((m,i)=>(
             <motion.div key={m.id} layout initial={{opacity:0,scale:.9}} animate={{opacity:1,scale:1}}
