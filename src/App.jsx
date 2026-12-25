@@ -43,7 +43,18 @@ export default function App() {
 
   useEffect(() => {
     const loadMenu = async () => {
-      if (!import.meta.env.VITE_SUPABASE_URL) {
+      if (apiEnabled()) {
+        try {
+          const data = await api.getMenu()
+          setMenu(data || STATIC_MENU)
+        } catch {
+          setMenu(STATIC_MENU)
+        } finally {
+          setLoading(false)
+        }
+        return
+      }
+      if (!import.meta.env.VITE_SUPABASE_URL || !supabase) {
         setMenu(STATIC_MENU)
         setLoading(false)
         return

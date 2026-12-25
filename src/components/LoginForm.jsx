@@ -16,6 +16,7 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
     e.preventDefault()
     setLoading(true)
     setError('')
+    if (!supabase) { setError('Supabase not configured'); setLoading(false); return }
     try {
       if (isSignup) {
         const { data, error } = await supabase.auth.signUp({

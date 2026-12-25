@@ -24,6 +24,7 @@ export default function AdminDashboard({ onLogout }) {
           const [m, o] = await Promise.all([api.getMenu(), api.getOrders()])
           return [m, o]
         }
+        if (!supabase) return [[], []]
         const [m, o] = await Promise.all([
           supabase.from('menu').select('*').order('created_at', { ascending: false }),
           supabase.from('orders').select('*').order('created_at', { ascending: false }),
@@ -49,12 +50,14 @@ export default function AdminDashboard({ onLogout }) {
       if (apiEnabled()) {
         if (editing) await api.updateItem(editing, payload)
         else await api.createItem(payload)
-      } else if (editing) {
-        const { error } = await supabase.from('menu').update(payload).eq('id', editing)
-        if (error) throw error
-      } else {
-        const { error } = await supabase.from('menu').insert([payload])
-        if (error) throw error
+      } else if (supabase) {
+        if (editing) {
+          const { error } = await supabase.from('menu').update(payload).eq('id', editing)
+          if (error) throw error
+        } else {
+          const { error } = await supabase.from('menu').insert([payload])
+          if (error) throw error
+        }
       }
       setItem({ name: '', cat: '', price: '', img: '', tag: '', kcal: '' })
       setEditing(null)
@@ -67,7 +70,7 @@ export default function AdminDashboard({ onLogout }) {
   const updateStatus = async (id, status) => {
     try {
       if (apiEnabled()) await api.updateOrderStatus(id, status)
-      else {
+      else if (supabase) {
         const { error } = await supabase.from('orders').update({ status }).eq('id', id)
         if (error) throw error
       }
