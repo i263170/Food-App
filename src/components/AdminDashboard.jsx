@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
+import { api, apiEnabled } from '../lib/api'
 import { DollarSign, Users, Clock, X, Trash2, Edit2, Plus, LogOut, ShoppingBag } from 'lucide-react'
 
 export default function AdminDashboard({ onLogout }) {
@@ -18,14 +19,20 @@ export default function AdminDashboard({ onLogout }) {
 
   const load = async () => {
     try {
-      const [m, o] = await Promise.all([
-        supabase.from('menu').select('*').order('created_at', { ascending: false }),
-        supabase.from('orders').select('*').order('created_at', { ascending: false }),
-      ])
-      if (m.error) throw m.error
-      if (o.error) throw o.error
-      setMenu(m.data || [])
-      setOrders(o.data || [])
+      const run = async () => {
+        if (apiEnabled()) {
+          const [m, o] = await Promise.all([api.getMenu(), api.getOrders()])
+          return [m, o]
+        }
+        const [m, o] = await Promise.all([
+          supabase.from('menu').select('*').order('created_at', { ascending: false }),
+          supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        ])
+        return [m.data || [], o.data || []]
+      }
+      const [menuData, ordersData] = await run()
+      setMenu(menuData || [])
+      setOrders(ordersData || [])
     } catch (e) {
       setError(e.message || 'Load failed')
     } finally {
@@ -39,7 +46,10 @@ export default function AdminDashboard({ onLogout }) {
       const payload = {
         name: item.name, cat: item.cat, price: Number(item.price), img: item.img, tag: item.tag, kcal: Number(item.kcal)
       }
-      if (editing) {
+      if (apiEnabled()) {
+        if (editing) await api.updateItem(editing, payload)
+        else await api.createItem(payload)
+      } else if (editing) {
         const { error } = await supabase.from('menu').update(payload).eq('id', editing)
         if (error) throw error
       } else {
@@ -55,16 +65,30 @@ export default function AdminDashboard({ onLogout }) {
   }
 
   const updateStatus = async (id, status) => {
-    const { error } = await supabase.from('orders').update({ status }).eq('id', id)
-    if (error) { setError(error.message); return }
-    load()
+    try {
+      if (apiEnabled()) await api.updateOrderStatus(id, status)
+      else {
+        const { error } = await supabase.from('orders').update({ status }).eq('id', id)
+        if (error) throw error
+      }
+      load()
+    } catch (e) {
+      setError(e.message)
+    }
   }
 
   const deleteItem = async (id) => {
     if (!window.confirm('Delete this dish?')) return
-    const { error } = await supabase.from('menu').delete().eq('id', id)
-    if (error) { setError(error.message); return }
-    load()
+    try {
+      if (apiEnabled()) await api.deleteItem(id)
+      else {
+        const { error } = await supabase.from('menu').delete().eq('id', id)
+        if (error) throw error
+      }
+      load()
+    } catch (e) {
+      setError(e.message)
+    }
   }
 
   const totalRevenue = orders.reduce((s, o) => s + Number(o.total || 0), 0)

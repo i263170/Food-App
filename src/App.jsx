@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2, ShieldAlert, UserPlus, LogIn, History, Menu as MenuIcon, LogOut } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { api, apiEnabled } from './lib/api'
 import LoginForm from './components/LoginForm'
 import AdminDashboard from './components/AdminDashboard'
 
@@ -48,8 +49,9 @@ export default function App() {
         return
       }
       try {
-        const { data, error } = await supabase.from('menu').select('*').order('name')
-        if (error) throw error
+        const data = apiEnabled()
+          ? await api.getMenu()
+          : (await supabase.from('menu').select('*').order('name')).data
         setMenu(data || STATIC_MENU)
       } catch {
         setMenu(STATIC_MENU)
@@ -63,7 +65,9 @@ export default function App() {
   useEffect(() => {
     if (!session || !import.meta.env.VITE_SUPABASE_URL) { setHistory([]); return }
     const loadHistory = async () => {
-      const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false })
+      const data = apiEnabled()
+        ? await api.getOrders(session.user.email)
+        : (await supabase.from('orders').select('*').order('created_at', { ascending: false })).data
       if (data) setHistory(data.filter(o => o.customer_email === session.user.email))
     }
     loadHistory()
@@ -87,18 +91,26 @@ export default function App() {
     if (!cart.length) return
     if (!session) { setOpen(false); setView('login'); return }
     setOpen(false)
-    try {
-      if (import.meta.env.VITE_SUPABASE_URL) {
-        await supabase.from('orders').insert([{
-          customer_name: session.user.user_metadata?.full_name || session.user.email,
-          customer_email: session.user.email,
-          total,
-          items_count: count,
-          status: 'preparing',
-          items: cart.map(x=>({name:x.name,qty:x.qty,price:x.price}))
-        }])
-      }
-    } catch {}
+      try {
+        if (apiEnabled()) {
+          await api.createOrder({
+            customer_name: session.user.user_metadata?.full_name || session.user.email,
+            customer_email: session.user.email,
+            total,
+            items_count: count,
+            items: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price }))
+          })
+        } else {
+          await supabase.from('orders').insert([{
+            customer_name: session.user.user_metadata?.full_name || session.user.email,
+            customer_email: session.user.email,
+            total,
+            items_count: count,
+            status: 'preparing',
+            items: cart.map(x => ({ name: x.name, qty: x.qty, price: x.price }))
+          }])
+        }
+      } catch {}
     setOrdered(true)
     setCart([])
     setTimeout(()=>setOrdered(false),2600)
