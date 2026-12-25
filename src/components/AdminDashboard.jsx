@@ -54,6 +54,12 @@ export default function AdminDashboard({ onLogout }) {
     }
   }
 
+  const updateStatus = async (id, status) => {
+    const { error } = await supabase.from('orders').update({ status }).eq('id', id)
+    if (error) { setError(error.message); return }
+    load()
+  }
+
   const deleteItem = async (id) => {
     if (!window.confirm('Delete this dish?')) return
     const { error } = await supabase.from('menu').delete().eq('id', id)
@@ -132,7 +138,16 @@ export default function AdminDashboard({ onLogout }) {
                       <td className="px-4 py-3 text-sm">{o.items_count || 0} items</td>
                       <td className="px-4 py-3 text-sm font-semibold">₨{Number(o.total || 0).toLocaleString()}</td>
                       <td className="px-4 py-3 text-sm">
-                        <span className="px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold">{o.status || 'preparing'}</span>
+                        <select
+                          value={o.status || 'preparing'}
+                          onChange={(e) => updateStatus(o.id, e.target.value)}
+                          className="px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold border-0 outline-none"
+                        >
+                          <option value="preparing">preparing</option>
+                          <option value="delivering">delivering</option>
+                          <option value="delivered">delivered</option>
+                          <option value="cancelled">cancelled</option>
+                        </select>
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-500">{new Date(o.created_at).toLocaleDateString()}</td>
                     </tr>

@@ -20,6 +20,7 @@ create table if not exists public.menu (
 create table if not exists public.orders (
   id uuid default gen_random_uuid() primary key,
   customer_name text not null,
+  customer_email text,
   total integer not null,        -- total in PKR
   items_count integer default 0,
   status text default 'preparing',
@@ -38,6 +39,7 @@ alter table public.orders enable row level security;
 create policy "menu public read" on public.menu for select using ( true );
 create policy "orders public insert" on public.orders for insert with check ( true );
 create policy "orders public read" on public.orders for select using ( true );
+create policy "orders public update" on public.orders for update using ( true );
 ```
 
 ## Admin login

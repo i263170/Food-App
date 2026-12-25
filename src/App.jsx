@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2, LogOut, User, ShieldAlert } from 'lucide-react'
+import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2, ShieldAlert, UserPlus, LogIn, History, Menu as MenuIcon, LogOut } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import LoginForm from './components/LoginForm'
 import AdminDashboard from './components/AdminDashboard'
@@ -29,6 +29,16 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState('menu')
   const [admin, setAdmin] = useState(false)
+  const [session, setSession] = useState(null)
+  const [history, setHistory] = useState([])
+  const [authMode, setAuthMode] = useState('signin')
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => sub.subscription.unsubscribe()
+  }, [])
 
   useEffect(() => {
     const loadMenu = async () => {
@@ -50,6 +60,15 @@ export default function App() {
     loadMenu()
   }, [])
 
+  useEffect(() => {
+    if (!session || !import.meta.env.VITE_SUPABASE_URL) { setHistory([]); return }
+    const loadHistory = async () => {
+      const { data } = await supabase.from('orders').select('*').order('created_at', { ascending: false })
+      if (data) setHistory(data.filter(o => o.customer_email === session.user.email))
+    }
+    loadHistory()
+  }, [session])
+
   const items = useMemo(()=> menu.filter(m=>
     (cat==='All'||m.cat===cat) && m.name.toLowerCase().includes(q.toLowerCase())
   ),[menu,cat,q])
@@ -66,16 +85,13 @@ export default function App() {
 
   const checkout = async () => {
     if (!cart.length) return
+    if (!session) { setOpen(false); setView('login'); return }
     setOpen(false)
-    let customer = localStorage.getItem('foodie_customer') || ''
-    if (!customer) {
-      customer = prompt('Enter your name for the order:') || 'Guest'
-      localStorage.setItem('foodie_customer', customer)
-    }
     try {
       if (import.meta.env.VITE_SUPABASE_URL) {
         await supabase.from('orders').insert([{
-          customer_name: customer,
+          customer_name: session.user.user_metadata?.full_name || session.user.email,
+          customer_email: session.user.email,
           total,
           items_count: count,
           status: 'preparing',
@@ -88,9 +104,62 @@ export default function App() {
     setTimeout(()=>setOrdered(false),2600)
   }
 
+  const signOut = async () => {
+    await supabase.auth.signOut()
+  }
+
   if (view === 'admin') {
     if (!admin) return <LoginForm onLogin={()=>setAdmin(true)} onBack={()=>setView('menu')}/>
     return <AdminDashboard onLogout={()=>{setAdmin(false);setView('menu')}}/>
+  }
+
+  if (view === 'login') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50">
+        <LoginForm mode={authMode} onModeChange={setAuthMode} onBack={()=>setView('menu')} onSuccess={()=>{setView('menu')}}/>
+      </div>
+    )
+  }
+
+  if (view === 'history') {
+    return (
+      <div className="min-h-screen bg-gray-50 text-gray-900">
+        <nav className="bg-white border-b shadow-sm sticky top-0 z-20">
+          <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div className="font-black text-xl text-orange-600 flex items-center gap-2"><History size={20}/> My Orders</div>
+            <div className="flex items-center gap-3">
+              <button onClick={()=>setView('menu')} className="text-sm text-orange-600 font-semibold">Back</button>
+              <button onClick={signOut} className="text-sm text-red-600 font-semibold flex items-center gap-1 hover:underline"><LogOut size={16}/> Logout</button>
+            </div>
+          </div>
+        </nav>
+        <div className="max-w-4xl mx-auto px-4 py-6">
+          <h1 className="text-2xl font-black mb-4">Order History</h1>
+          {history.length===0 && <div className="bg-white rounded-2xl p-10 text-center text-gray-500 shadow-sm">No orders yet. <button onClick={()=>setView('menu')} className="text-orange-600 font-semibold">Start ordering</button></div>}
+          <div className="space-y-4">
+            {history.map(o=>(
+              <div key={o.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <div className="font-bold">{new Date(o.created_at).toLocaleString()}</div>
+                    <div className="text-sm text-gray-500">{o.items_count || 0} items</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-black text-lg text-orange-500">{pkr(o.total)}</div>
+                    <span className="px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold">{o.status || 'preparing'}</span>
+                  </div>
+                </div>
+                {Array.isArray(o.items) && (
+                  <div className="mt-3 text-sm text-gray-600">
+                    {o.items.map((it,i)=>(<span key={i} className="inline-block mr-3">{it.name} x{it.qty}</span>))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -103,17 +172,20 @@ export default function App() {
             <span className="bg-gradient-to-r from-orange-500 to-rose-500 bg-clip-text text-transparent">Foodie</span>
           </motion.div>
           <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-1 text-sm text-gray-500">
-              <MapPin size={14}/><span>123 Main St</span>
-            </div>
+            <div className="hidden md:flex items-center gap-1 text-sm text-gray-500"><MapPin size={14}/><span>123 Main St</span></div>
             <motion.button whileTap={{scale:.9}} onClick={()=>setOpen(true)}
               className="relative bg-gradient-to-r from-orange-500 to-rose-500 text-white px-4 py-2 rounded-full font-semibold shadow-lg flex items-center gap-2">
               <ShoppingCart size={18}/><span className="hidden sm:inline">Cart</span>
               {count>0 && <motion.span initial={{scale:0}} animate={{scale:1}}
                 className="absolute -top-2 -right-2 bg-amber-400 text-black text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow">{count}</motion.span>}
             </motion.button>
-            <motion.button whileTap={{scale:.9}} onClick={()=>setView('admin')}
-              className="text-sm font-semibold text-orange-600 flex items-center gap-1 hover:underline">
+            <motion.button whileTap={{scale:.9}} onClick={()=>setView('history')} className="text-sm font-semibold text-orange-600 flex items-center gap-1 hover:underline">
+              <History size={16}/> Orders
+            </motion.button>
+            <motion.button whileTap={{scale:.9}} onClick={()=>setView('login')} className="text-sm font-semibold text-orange-600 flex items-center gap-1 hover:underline">
+              {session ? <UserPlus size={16}/> : <LogIn size={16}/>} {session ? 'Account' : 'Login'}
+            </motion.button>
+            <motion.button whileTap={{scale:.9}} onClick={()=>setView('admin')} className="text-sm font-semibold text-gray-500 flex items-center gap-1 hover:underline">
               <ShieldAlert size={16}/> Admin
             </motion.button>
           </div>
@@ -194,9 +266,7 @@ export default function App() {
 
       <section className="max-w-6xl mx-auto px-4 py-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {loading && (
-          <div className="col-span-full flex justify-center py-20">
-            <Loader2 className="w-10 h-10 text-orange-500 animate-spin"/>
-          </div>
+          <div className="col-span-full flex justify-center py-20"><Loader2 className="w-10 h-10 text-orange-500 animate-spin"/></div>
         )}
         {!loading && items.length===0 && (
           <div className="col-span-full text-center py-20 text-gray-500">No dishes found</div>
@@ -289,7 +359,7 @@ export default function App() {
               </motion.div>
               <h3 className="font-black text-2xl mt-4">Order Placed!</h3>
               <p className="text-gray-500 mt-1">Your food is on the way 🛵</p>
-              <button onClick={()=>setOrdered(false)} className="mt-4 text-sm text-orange-600 font-semibold">Close</button>
+              <button onClick={()=>{setOrdered(false); setView('history')}} className="mt-4 text-sm text-orange-600 font-semibold">View Orders</button>
             </motion.div>
           </motion.div>
         )}
