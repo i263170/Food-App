@@ -33,6 +33,13 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [history, setHistory] = useState([])
   const [authMode, setAuthMode] = useState('signin')
+  const [voucher, setVoucher] = useState('')
+  const [voucherApplied, setVoucherApplied] = useState(null)
+  const [voucherError, setVoucherError] = useState('')
+  const [feedbackFor, setFeedbackFor] = useState(null)
+  const [feedbackRating, setFeedbackRating] = useState(5)
+  const [feedbackReview, setFeedbackReview] = useState('')
+  const [feedbackTags, setFeedbackTags] = useState([])
 
   useEffect(() => {
     if (!supabase) return
@@ -112,6 +119,31 @@ export default function App() {
 
   const pkr = (n)=> new Intl.NumberFormat('en-PK',{style:'currency',currency:'PKR',minimumFractionDigits:0}).format(n)
 
+  const applyVoucher = async () => {
+    if (!voucher.trim()) return
+    setVoucherError('')
+    try {
+      if (supabase) {
+        const { data } = await supabase.from('vouchers').select('*').eq('code', voucher.toUpperCase()).eq('active', true).single()
+        if (data && total >= (data.min_order || 0)) {
+          const discount = Math.min(Math.round(total * data.discount_percent / 100), data.max_discount || Infinity)
+          setVoucherApplied({ ...data, discount })
+        } else {
+          setVoucherError('Invalid or inapplicable voucher')
+        }
+      } else {
+        setVoucherError('Vouchers require Supabase')
+      }
+    } catch {
+      setVoucherError('Invalid voucher code')
+    }
+  }
+
+  const discount = voucherApplied?.discount || 0
+  const deliveryFee = 150
+  const tax = Math.round((total - discount) * 0.05)
+  const grandTotal = total - discount + deliveryFee + tax
+
   const checkout = async () => {
     if (!cart.length) return
     if (!session) { setOpen(false); setView('login'); return }
@@ -130,10 +162,11 @@ export default function App() {
             customer_id: session.user.id,
             customer_name: session.user.user_metadata?.full_name || session.user.email,
             customer_email: session.user.email,
-            subtotal: total,
-            delivery_fee: 0,
-            tax: 0,
-            total,
+          subtotal: total,
+          delivery_fee: deliveryFee,
+          tax,
+          discount,
+          total: grandTotal,
             status: 'pending',
             payment_method: 'cod'
           }]).select().single()
@@ -204,6 +237,11 @@ export default function App() {
                 {Array.isArray(o.items) && (
                   <div className="mt-3 text-sm text-gray-600">
                     {o.items.map((it,i)=>(<span key={i} className="inline-block mr-3">{it.name} x{it.qty}</span>))}
+                  </div>
+                )}
+                {o.status === 'delivered' && (
+                  <div className="mt-3 pt-3 border-t">
+                    <button onClick={()=>setFeedbackFor(o)} className="text-sm text-orange-600 font-semibold">Leave a review</button>
                   </div>
                 )}
               </div>
@@ -385,12 +423,23 @@ export default function App() {
               </div>
               {cart.length>0 && (
                 <div className="p-5 border-t">
-                  <div className="flex justify-between font-black text-lg mb-3">
-                    <span>Total</span><span className="text-orange-500">{pkr(total)}</span>
+                  <div className="flex gap-2 mb-3">
+                    <input value={voucher} onChange={e=>setVoucher(e.target.value)} placeholder="Voucher code"
+                      className="flex-1 px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-orange-400 outline-none text-sm"/>
+                    <button onClick={applyVoucher} className="px-4 py-2 rounded-xl bg-orange-100 text-orange-700 font-semibold text-sm">Apply</button>
+                  </div>
+                  {voucherError && <div className="text-xs text-red-600 mb-2">{voucherError}</div>}
+                  {voucherApplied && <div className="text-xs text-green-600 mb-2">Voucher {voucherApplied.code} applied: -{pkr(discount)}</div>}
+                  <div className="space-y-1 text-sm mb-3">
+                    <div className="flex justify-between"><span>Subtotal</span><span>{pkr(total)}</span></div>
+                    {discount>0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>-{pkr(discount)}</span></div>}
+                    <div className="flex justify-between"><span>Delivery Fee</span><span>{pkr(deliveryFee)}</span></div>
+                    <div className="flex justify-between"><span>Tax (5%)</span><span>{pkr(tax)}</span></div>
+                    <div className="flex justify-between font-black text-lg pt-2 border-t"><span>Total</span><span className="text-orange-500">{pkr(grandTotal)}</span></div>
                   </div>
                   <motion.button whileTap={{scale:.95}} onClick={checkout}
                     className="w-full bg-gradient-to-r from-orange-500 to-rose-500 text-white py-3 rounded-full font-bold shadow-lg">
-                    Place Order
+                    Place Order (COD)
                   </motion.button>
                 </div>
               )}
@@ -412,6 +461,49 @@ export default function App() {
               <h3 className="font-black text-2xl mt-4">Order Placed!</h3>
               <p className="text-gray-500 mt-1">Your food is on the way 🛵</p>
               <button onClick={()=>{setOrdered(false); setView('history')}} className="mt-4 text-sm text-orange-600 font-semibold">View Orders</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {feedbackFor && (
+          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <motion.div initial={{scale:.5}} animate={{scale:1}} exit={{scale:.5}}
+              className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl">
+              <h3 className="font-black text-xl mb-3">Rate your order</h3>
+              <div className="flex gap-2 mb-4">
+                {[1,2,3,4,5].map(n=>(
+                  <button key={n} onClick={()=>setFeedbackRating(n)} className={`text-2xl ${n<=feedbackRating?'text-amber-400':'text-gray-300'}`}>★</button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {['Hot Food','Fast Delivery','Great Packaging','Tasty','Good Value'].map(t=>(
+                  <button key={t} onClick={()=>setFeedbackTags(tags=>tags.includes(t)?tags.filter(x=>x!==t):[...tags,t])}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border ${feedbackTags.includes(t)?'bg-orange-500 text-white border-orange-500':'bg-white text-gray-600 border-gray-200'}`}>{t}</button>
+                ))}
+              </div>
+              <textarea value={feedbackReview} onChange={e=>setFeedbackReview(e.target.value)} placeholder="Write a review (optional)"
+                className="w-full p-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-orange-400 outline-none text-sm mb-4" rows={3}/>
+              <div className="flex gap-3">
+                <button onClick={async ()=>{
+                  try {
+                    if (supabase) {
+                      await supabase.from('feedback').insert([{
+                        order_id: feedbackFor.id,
+                        customer_id: session?.user?.id,
+                        customer_name: session?.user?.user_metadata?.full_name || session?.user?.email,
+                        rating: feedbackRating,
+                        review: feedbackReview,
+                        tags: feedbackTags
+                      }])
+                    }
+                  } catch {}
+                  setFeedbackFor(null); setFeedbackReview(''); setFeedbackTags([])
+                }} className="flex-1 bg-gradient-to-r from-orange-500 to-rose-500 text-white py-3 rounded-xl font-bold shadow-lg">Submit</button>
+                <button onClick={()=>setFeedbackFor(null)} className="px-4 py-3 rounded-xl border border-gray-200 font-semibold text-gray-600">Cancel</button>
+              </div>
             </motion.div>
           </motion.div>
         )}
