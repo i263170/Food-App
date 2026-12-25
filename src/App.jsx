@@ -1,31 +1,22 @@
 import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2 } from 'lucide-react'
+import { ShoppingCart, Star, Heart, Plus, Minus, Search, Flame, Leaf, Truck, Clock, MapPin, X, Check, Loader2, LogOut, User, ShieldAlert } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import LoginForm from './components/LoginForm'
+import AdminDashboard from './components/AdminDashboard'
 
-const MENU = [
-  { id:1, name:'Truffle Burger', cat:'Burgers', price:12.99, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
-  { id:2, name:'Margherita Pizza', cat:'Pizza', price:10.5, rating:4.7, img:'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400', tag:'Veg', kcal:720 },
-  { id:3, name:'Salmon Poke Bowl', cat:'Healthy', price:13.25, rating:4.9, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400', tag:'Healthy', kcal:420 },
-  { id:4, name:'Spicy Ramen', cat:'Noodles', price:11.0, rating:4.6, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400', tag:'Spicy', kcal:560 },
-  { id:5, name:'Chicken Tacos', cat:'Mexican', price:9.75, rating:4.7, img:'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400', tag:'Popular', kcal:490 },
-  { id:6, name:'Berry Smoothie', cat:'Drinks', price:5.5, rating:4.8, img:'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400', tag:'Fresh', kcal:210 },
-  { id:7, name:'Chocolate Lava', cat:'Dessert', price:6.99, rating:4.9, img:'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400', tag:'Sweet', kcal:380 },
-  { id:8, name:'Caesar Salad', cat:'Healthy', price:8.25, rating:4.5, img:'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400', tag:'Light', kcal:310 },
+const STATIC_MENU = [
+  { id:1, name:'Truffle Burger', cat:'Burgers', price:4200, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
+  { id:2, name:'Margherita Pizza', cat:'Pizza', price:3500, rating:4.7, img:'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400', tag:'Veg', kcal:720 },
+  { id:3, name:'Salmon Poke Bowl', cat:'Healthy', price:4400, rating:4.9, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400', tag:'Healthy', kcal:420 },
+  { id:4, name:'Spicy Ramen', cat:'Noodles', price:3700, rating:4.6, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400', tag:'Spicy', kcal:560 },
+  { id:5, name:'Chicken Tacos', cat:'Mexican', price:3200, rating:4.7, img:'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400', tag:'Popular', kcal:490 },
+  { id:6, name:'Berry Smoothie', cat:'Drinks', price:1800, rating:4.8, img:'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400', tag:'Fresh', kcal:210 },
+  { id:7, name:'Chocolate Lava', cat:'Dessert', price:2300, rating:4.9, img:'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400', tag:'Sweet', kcal:380 },
+  { id:8, name:'Caesar Salad', cat:'Healthy', price:2800, rating:4.5, img:'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400', tag:'Light', kcal:310 },
 ]
 
 const CATS = ['All','Burgers','Pizza','Healthy','Noodles','Mexican','Drinks','Dessert']
-
-const STATIC_MENU = [
-  { id:1, name:'Truffle Burger', cat:'Burgers', price:12.99, rating:4.8, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400', tag:'Bestseller', kcal:680 },
-  { id:2, name:'Margherita Pizza', cat:'Pizza', price:10.5, rating:4.7, img:'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=400', tag:'Veg', kcal:720 },
-  { id:3, name:'Salmon Poke Bowl', cat:'Healthy', price:13.25, rating:4.9, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400', tag:'Healthy', kcal:420 },
-  { id:4, name:'Spicy Ramen', cat:'Noodles', price:11.0, rating:4.6, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400', tag:'Spicy', kcal:560 },
-  { id:5, name:'Chicken Tacos', cat:'Mexican', price:9.75, rating:4.7, img:'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=400', tag:'Popular', kcal:490 },
-  { id:6, name:'Berry Smoothie', cat:'Drinks', price:5.5, rating:4.8, img:'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400', tag:'Fresh', kcal:210 },
-  { id:7, name:'Chocolate Lava', cat:'Dessert', price:6.99, rating:4.9, img:'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=400', tag:'Sweet', kcal:380 },
-  { id:8, name:'Caesar Salad', cat:'Healthy', price:8.25, rating:4.5, img:'https://images.unsplash.com/photo-1546793665-c74683f339c1?w=400', tag:'Light', kcal:310 },
-]
 
 export default function App() {
   const [cat, setCat] = useState('All')
@@ -36,6 +27,8 @@ export default function App() {
   const [ordered, setOrdered] = useState(false)
   const [menu, setMenu] = useState([])
   const [loading, setLoading] = useState(true)
+  const [view, setView] = useState('menu')
+  const [admin, setAdmin] = useState(false)
 
   useEffect(() => {
     const loadMenu = async () => {
@@ -69,15 +62,43 @@ export default function App() {
   const total = cart.reduce((s,x)=>s+x.price*x.qty,0)
   const count = cart.reduce((s,x)=>s+x.qty,0)
 
-  const checkout = () => { setOrdered(true); setTimeout(()=>{setOrdered(false);setCart([]);setOpen(false)},2600) }
+  const pkr = (n)=> new Intl.NumberFormat('en-PK',{style:'currency',currency:'PKR',minimumFractionDigits:0}).format(n)
+
+  const checkout = async () => {
+    if (!cart.length) return
+    setOpen(false)
+    let customer = localStorage.getItem('foodie_customer') || ''
+    if (!customer) {
+      customer = prompt('Enter your name for the order:') || 'Guest'
+      localStorage.setItem('foodie_customer', customer)
+    }
+    try {
+      if (import.meta.env.VITE_SUPABASE_URL) {
+        await supabase.from('orders').insert([{
+          customer_name: customer,
+          total,
+          items_count: count,
+          status: 'preparing',
+          items: cart.map(x=>({name:x.name,qty:x.qty,price:x.price}))
+        }])
+      }
+    } catch {}
+    setOrdered(true)
+    setCart([])
+    setTimeout(()=>setOrdered(false),2600)
+  }
+
+  if (view === 'admin') {
+    if (!admin) return <LoginForm onLogin={()=>setAdmin(true)} onBack={()=>setView('menu')}/>
+    return <AdminDashboard onLogout={()=>{setAdmin(false);setView('menu')}}/>
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50 text-gray-800">
-      {/* Nav */}
       <motion.nav initial={{y:-60,opacity:0}} animate={{y:0,opacity:1}} transition={{duration:.6}}
         className="sticky top-0 z-40 backdrop-blur-xl bg-white/70 border-b border-orange-100">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <motion.div whileHover={{scale:1.05}} className="flex items-center gap-2 font-black text-2xl">
+          <motion.div whileHover={{scale:1.05}} onClick={()=>setView('menu')} className="cursor-pointer flex items-center gap-2 font-black text-2xl">
             <span className="bg-gradient-to-r from-orange-500 to-rose-500 text-white rounded-2xl px-3 py-1 shadow-lg">F</span>
             <span className="bg-gradient-to-r from-orange-500 to-rose-500 bg-clip-text text-transparent">Foodie</span>
           </motion.div>
@@ -91,11 +112,14 @@ export default function App() {
               {count>0 && <motion.span initial={{scale:0}} animate={{scale:1}}
                 className="absolute -top-2 -right-2 bg-amber-400 text-black text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow">{count}</motion.span>}
             </motion.button>
+            <motion.button whileTap={{scale:.9}} onClick={()=>setView('admin')}
+              className="text-sm font-semibold text-orange-600 flex items-center gap-1 hover:underline">
+              <ShieldAlert size={16}/> Admin
+            </motion.button>
           </div>
         </div>
       </motion.nav>
 
-      {/* Hero */}
       <section className="max-w-6xl mx-auto px-4 pt-8 pb-4 grid md:grid-cols-2 gap-6 items-center">
         <motion.div initial={{x:-40,opacity:0}} animate={{x:0,opacity:1}} transition={{duration:.7}}>
           <motion.span initial={{opacity:0}} animate={{opacity:1}} transition={{delay:.3}}
@@ -134,7 +158,6 @@ export default function App() {
         </motion.div>
       </section>
 
-      {/* Features */}
       <section className="max-w-6xl mx-auto px-4 py-6 grid grid-cols-3 gap-3">
         {[
           {icon:Truck,title:'Fast Delivery',desc:'30 min avg'},
@@ -150,7 +173,6 @@ export default function App() {
         ))}
       </section>
 
-      {/* Search + filters */}
       <section className="max-w-6xl mx-auto px-4 py-4 sticky top-16 z-30 bg-gradient-to-br from-orange-50/80 via-rose-50/80 to-amber-50/80 backdrop-blur">
         <div className="flex gap-3 items-center">
           <div className="flex-1 relative">
@@ -170,7 +192,6 @@ export default function App() {
         </div>
       </section>
 
-      {/* Menu grid */}
       <section className="max-w-6xl mx-auto px-4 py-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {loading && (
           <div className="col-span-full flex justify-center py-20">
@@ -200,7 +221,7 @@ export default function App() {
                 </div>
                 <div className="text-xs text-gray-500 mt-1">{m.kcal} kcal · {m.cat}</div>
                 <div className="flex items-center justify-between mt-3">
-                  <span className="font-black text-xl text-orange-500">${m.price.toFixed(2)}</span>
+                  <span className="font-black text-xl text-orange-500">{pkr(m.price)}</span>
                   <motion.button whileTap={{scale:.85}} onClick={()=>add(m)}
                     className="bg-gradient-to-r from-orange-500 to-rose-500 text-white rounded-full p-2 shadow-lg">
                     <Plus size={18}/>
@@ -212,7 +233,6 @@ export default function App() {
         </AnimatePresence>
       </section>
 
-      {/* Cart drawer */}
       <AnimatePresence>
         {open && (
           <>
@@ -231,7 +251,7 @@ export default function App() {
                     <img src={x.img} className="w-14 h-14 rounded-xl object-cover"/>
                     <div className="flex-1">
                       <div className="font-semibold text-sm">{x.name}</div>
-                      <div className="text-orange-500 font-bold text-sm">${(x.price*x.qty).toFixed(2)}</div>
+                      <div className="text-orange-500 font-bold text-sm">{pkr(x.price*x.qty)}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <button onClick={()=>dec(x.id)} className="bg-white rounded-full p-1 shadow"><Minus size={14}/></button>
@@ -244,11 +264,11 @@ export default function App() {
               {cart.length>0 && (
                 <div className="p-5 border-t">
                   <div className="flex justify-between font-black text-lg mb-3">
-                    <span>Total</span><span className="text-orange-500">${total.toFixed(2)}</span>
+                    <span>Total</span><span className="text-orange-500">{pkr(total)}</span>
                   </div>
                   <motion.button whileTap={{scale:.95}} onClick={checkout}
                     className="w-full bg-gradient-to-r from-orange-500 to-rose-500 text-white py-3 rounded-full font-bold shadow-lg">
-                    Checkout
+                    Place Order
                   </motion.button>
                 </div>
               )}
@@ -257,7 +277,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Success overlay */}
       <AnimatePresence>
         {ordered && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
@@ -270,13 +289,14 @@ export default function App() {
               </motion.div>
               <h3 className="font-black text-2xl mt-4">Order Placed!</h3>
               <p className="text-gray-500 mt-1">Your food is on the way 🛵</p>
+              <button onClick={()=>setOrdered(false)} className="mt-4 text-sm text-orange-600 font-semibold">Close</button>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
       <footer className="text-center text-gray-400 text-sm py-8">
-        © 2026 Foodie · Made with ❤️
+        © 2026 Foodie · Prices in PKR
       </footer>
     </div>
   )
