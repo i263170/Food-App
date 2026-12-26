@@ -9,9 +9,6 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-
-  const isSignup = mode === 'signup'
-
   const [lockedUntil, setLockedUntil] = useState(0)
   const [now, setNow] = useState(Date.now())
 
@@ -19,6 +16,9 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
+
+  const isSignup = mode === 'signup'
+  const remaining = Math.max(0, Math.ceil((lockedUntil - now) / 1000))
 
   const recordAttempt = async (success) => {
     try {
@@ -28,14 +28,13 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (Date.now() < lockedUntil) return
+    if (remaining > 0) return
     const key = `attempts_${email}`
     const raw = localStorage.getItem(key)
     const attempts = raw ? JSON.parse(raw) : []
     const recent = attempts.filter(t => Date.now() - t < 15 * 60 * 1000)
     if (recent.length >= 5) {
-      const until = recent[0] + 15 * 60 * 1000
-      setLockedUntil(until)
+      setLockedUntil(recent[0] + 15 * 60 * 1000)
       setError('Too many failed attempts. Try again later.')
       return
     }
@@ -44,12 +43,12 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
     if (!supabase) { setError('Supabase not configured'); setLoading(false); return }
     try {
       if (isSignup) {
-        const { data, error } = await supabase.auth.signUp({
+        const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { full_name: name } }
         })
-        if (error) throw error
+        if (err) throw err
         if (data.session) {
           onLogin?.(); onSuccess?.()
         } else {
@@ -67,34 +66,6 @@ export default function LoginForm({ onLogin, onBack, onSuccess, mode = 'signin',
         localStorage.removeItem(key)
         await recordAttempt(true)
         onLogin?.(); onSuccess?.()
-      }
-    } catch (e) {
-      setError(e.message || 'Login failed')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const remaining = Math.max(0, Math.ceil((lockedUntil - now) / 1000))
-      if (isSignup) {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name: name } }
-        })
-        if (error) throw error
-        if (data.session) {
-          onLogin?.()
-          onSuccess?.()
-        } else {
-          setError('Account created. Please check your email to verify, then sign in.')
-          onModeChange?.('signin')
-        }
-      } else {
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password })
-        if (err) throw err
-        onLogin?.()
-        onSuccess?.()
       }
     } catch (e) {
       setError(e.message || 'Login failed')
